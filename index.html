@@ -157,6 +157,26 @@
   .who-card h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; }
   .bar2 { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 10px; display: flex; gap: 2px; }
   .bar2 i { display: block; height: 100%; border-radius: 999px; transition: width .9s var(--ease-out); }
+  .ico.e { background: rgba(214,64,159,.12); font-size: 19px; }
+  .ico.e.masuk { background: rgba(56,189,248,.16); }
+  :root.dark .ico.e { background: rgba(226,90,174,.16); } :root.dark .ico.e.masuk { background: rgba(68,151,242,.2); }
+  .kat { padding: 8px 16px 12px; }
+  .katrow { display: grid; grid-template-columns: 30px 1fr auto; gap: 4px 10px; align-items: center; padding: 7px 0; }
+  .katrow .em { grid-row: span 2; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--glass-strong); border: 1px solid var(--line); font-size: 15px; }
+  .katrow .nm { font-weight: 650; font-size: 13.5px; }
+  .katrow .rp { font-weight: 700; font-size: 13px; }
+  .katrow .bar { grid-column: 2 / 4; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .katrow .bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--keluar-top), var(--keluar)); transform-origin: left; animation: barIn .9s var(--ease-out) backwards; }
+  @keyframes barIn { from { transform: scaleX(0); } }
+  .scan { margin-bottom: 14px; }
+  .scan-state { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); }
+  .scan-state[hidden] { display: none; }
+  .scan-state img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: none; }
+  .scan-state .tx { flex: 1; min-width: 0; }
+  .scan-state small { display: block; color: var(--ink-3); font-size: 12px; }
+  .scan-state .anim { width: 56px; height: 28px; flex: none; }
+  .btn-scan { height: 46px; margin-bottom: 8px; }
+  .btn[hidden] { display: none; }
   .menu .item .ico { background: var(--glass-strong); color: var(--ink-2); border: 1px solid var(--line); }
 
   /* Tab bar */
@@ -271,6 +291,11 @@
 <section class="sheet" id="sForm" role="dialog" aria-modal="true" aria-labelledby="fJudul">
   <div class="grab"></div>
   <h3 id="fJudul">Tambah transaksi</h3>
+  <div class="scan" id="scanBox">
+    <button type="button" class="btn btn-glass btn-scan" id="bFoto"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.2"/><path d="M8.5 6l1.5-2h4l1.5 2"/></svg>Foto struk</button>
+    <input type="file" id="iFoto" accept="image/*" hidden>
+    <div class="scan-state" id="scanState" hidden><img id="scanImg" alt=""><div class="tx"><b id="scanJudul">Membaca struk</b><small id="scanInfo">Tunggu sebentar</small></div><div class="anim" id="animScan"></div></div>
+  </div>
   <div class="type-toggle" id="tJenis">
     <button type="button" data-v="masuk" class="masuk"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5m0 0l-6 6m6-6l6 6"/></svg>Pemasukan</button>
     <button type="button" data-v="keluar" class="keluar"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14m0 0l-6-6m6 6l6-6"/></svg>Pengeluaran</button>
@@ -389,6 +414,7 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
     S.rows = d.rows.sort(function (a, b) { return b.ts - a.ts; });
     S.profil = d.profil; S.saya = d.saya; S.nama = S.nama || j.nama || d.saya;
     S.sheetUrl = d.sheetUrl; S.excelUrl = d.excelUrl;
+    S.kat = {}; (d.kategori || []).forEach(function (k) { S.kat[k.id] = k; });
     if (S.first) bangun();
     render();
     S.first = false;
@@ -466,6 +492,7 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
         '<div class="card stat"><div class="lbl"><span class="chip keluar">' + IC.down + '</span>Pengeluaran</div><div class="val num" id="vOut"></div></div></div>' +
       '<div class="sec-h' + a + '" style="--d:.26s"><h2>Arus kas 6 bulan</h2></div>' +
       '<div class="card chart' + a + '" style="--d:.28s" id="chart"></div>' +
+      kartuKategori(rows) +
       '<div class="sec-h' + a + '" style="--d:.32s"><h2>Terbaru</h2><button class="link" id="lihatSemua">Lihat semua</button></div>' +
       '<div class="card list' + a + '" style="--d:.36s;padding:4px 0">' + (terbaru.length ? terbaru.map(item).join('') : kosong()) + '</div>';
     hitung($('vSaldo'), saldo, rpS); hitung($('vIn'), mIn, rp); hitung($('vOut'), mOut, rp);
@@ -480,12 +507,27 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
     if (kunci(t) > kunci(new Date())) return;
     S.bulan = kunci(t); getar('pilih'); render();
   }
+  function emoji(r) { var k = S.kat && S.kat[r.kat]; return k ? k.emoji : (r.masuk ? '💰' : '📦'); }
+  function kartuKategori(rows) {
+    var tot = {}, semua = 0;
+    rows.forEach(function (r) { if (!r.keluar || kunci(new Date(r.ts)) !== S.bulan) return; tot[r.kat] = (tot[r.kat] || 0) + r.keluar; semua += r.keluar; });
+    var ids = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; });
+    if (!ids.length) return '';
+    if (ids.length > 5) { var sisa = 0; ids.slice(4).forEach(function (i) { sisa += tot[i]; }); ids = ids.slice(0, 4); tot.__lain = sisa; ids.push('__lain'); }
+    var a = S.first ? ' in' : '';
+    return '<div class="sec-h' + a + '" style="--d:.3s"><h2>Pengeluaran per kategori</h2></div><div class="card kat' + a + '" style="--d:.32s">' +
+      ids.map(function (id, i) {
+        var k = id === '__lain' ? { emoji: '➕', label: 'Lainnya (gabungan)' } : (S.kat[id] || { emoji: '📦', label: id });
+        return '<div class="katrow"><span class="em">' + k.emoji + '</span><span class="nm">' + esc(k.label) + ' <small style="color:var(--ink-3);font-weight:600">' + Math.round(tot[id] / semua * 100) + '%</small></span>' +
+          '<span class="rp num amt-out">' + rp(tot[id]) + '</span><span class="bar"><i style="width:' + (tot[id] / tot[ids[0]] * 100).toFixed(1) + '%;animation-delay:' + (0.4 + i * .06) + 's"></i></span></div>';
+      }).join('') + '</div>';
+  }
   function kosong() { return '<div class="empty"><div class="anim"></div>Belum ada transaksi. Ketuk tombol + untuk mencatat.</div>'; }
   function animKosong(root) { root.querySelectorAll('.empty .anim').forEach(function (el) { putar(el, 'kosong', true); }); }
 
   function item(r) {
     var masuk = r.masuk > 0;
-    return '<button class="item" data-key="' + esc(r.key) + '"><span class="ico ' + (masuk ? 'masuk' : 'keluar') + '">' + (masuk ? IC.up : IC.down) + '</span>' +
+    return '<button class="item" data-key="' + esc(r.key) + '"><span class="ico e ' + (masuk ? 'masuk' : 'keluar') + '">' + emoji(r) + '</span>' +
       '<span class="mid"><span class="t1" style="display:block">' + (esc(r.ket) || 'Tanpa keterangan') + (r.foto ? ' 📷' : '') + '</span>' +
       '<span class="t2">' + jam(r.ts) + (S.scope === 'semua' ? ' <span class="who ' + kelas(r.profil) + '">' + esc(r.profil) + '</span>' : '') + '</span></span>' +
       '<span class="amt num ' + (masuk ? 'amt-in">+' + rp(r.masuk) : 'amt-out">−' + rp(r.keluar)) + '</span></button>';
@@ -590,12 +632,12 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
     if ($('v-menu').innerHTML) return;
     var m = function (id, ic, t1, t2) { return '<button class="item" id="' + id + '"><span class="ico">' + ic + '</span><span class="mid"><span class="t1" style="display:block">' + t1 + '</span><span class="t2">' + t2 + '</span></span></button>'; };
     $('v-menu').innerHTML = '<div class="sec-h" style="margin-top:4px"><h2>Lainnya</h2></div><div class="card list menu" style="padding:4px 0">' +
-      m('mStruk', IC.foto, 'Catat dari foto struk', 'Kembali ke chat bot, lalu kirim fotonya') +
+      m('mStruk', IC.foto, 'Catat dari foto struk', 'Buka form dan baca struk dengan kamera') +
       m('mExcel', IC.unduh, 'Unduh Excel', 'File .xlsx semua sheet') +
       m('mSheet', IC.sheet, 'Buka Google Sheets', 'Lihat atau ubah langsung') +
       m('mBantu', IC.tanya, 'Cara mencatat lewat chat', 'Format +50000 gaji, -15000 makan') + '</div>' +
       '<p class="note">Anda bisa melihat catatan berdua, tetapi hanya bisa mengubah atau menghapus milik sendiri.</p>';
-    $('mStruk').onclick = function () { getar(); if (tg) tg.close(); };
+    $('mStruk').onclick = function () { bukaForm(null); setTimeout(function () { $('iFoto').click(); }, 350); };
     $('mExcel').onclick = function () { bukaLink(S.excelUrl); };
     $('mSheet').onclick = function () { bukaLink(S.sheetUrl); };
     $('mBantu').onclick = function () {
@@ -624,6 +666,7 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
   }
   function tutupSheet(diam) {
     if (!terbuka) return;
+    if (terbuka.id === 'sForm' && S.foto) resetFoto(true);
     terbuka.classList.remove('show'); $('scrim').classList.remove('show'); terbuka = null;
     if (tg && tg.BackButton && tg.isVersionAtLeast('6.1')) tg.BackButton.hide();
   }
@@ -642,7 +685,62 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
     };
   });
 
+  /* Foto struk: kecilkan di HP (≤ ~950 KB) → kirim → isi form */
+  function kompres(file) {
+    return new Promise(function (res, rej) {
+      var img = new Image(), url = URL.createObjectURL(file);
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight, sc = Math.min(1, 1600 / Math.max(w, h)), q = 0.82, out = '';
+        var c = document.createElement('canvas'), x = c.getContext('2d');
+        for (var i = 0; i < 7; i++) {
+          c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+          x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+          out = c.toDataURL('image/jpeg', q);
+          if (out.length * 0.75 < 950000) break;
+          if (q > 0.62) q -= 0.1; else sc *= 0.8;
+        }
+        URL.revokeObjectURL(url); res(out);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Foto tidak bisa dibuka. Coba foto lain.')); };
+      img.src = url;
+    });
+  }
+  function resetFoto(buang) {
+    if (buang && S.foto && S.foto.fileId) api('batalFoto', { fileId: S.foto.fileId }).catch(function () {});
+    S.foto = null; $('scanState').hidden = true; $('bFoto').hidden = false; $('iFoto').value = '';
+    $('bFoto').lastChild.textContent = 'Foto struk';
+  }
+  $('bFoto').onclick = function () { getar('light'); $('iFoto').click(); };
+  $('iFoto').onchange = function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    resetFoto(true);
+    $('bFoto').hidden = true; $('scanState').hidden = false; $('fErr').textContent = '';
+    $('scanJudul').textContent = 'Membaca struk'; $('scanInfo').textContent = 'Biasanya 3 sampai 8 detik';
+    putar($('animScan'), 'memuat', true);
+    kompres(f).then(function (data) {
+      $('scanImg').src = data;
+      return api('ocr', { gambar: data });
+    }).then(function (j) {
+      var h = j.hasil; $('animScan').innerHTML = '';
+      S.foto = { url: h.foto, fileId: h.fileId };
+      setJenis(h.jenis);
+      if (h.nominal) $('iNominal').value = fmtAngka(String(h.nominal));
+      if (h.keterangan) $('iKet').value = h.keterangan;
+      if (h.tanggal) $('iTgl').value = tglInput(new Date(h.tanggal).getTime());
+      $('scanJudul').textContent = h.nominal ? 'Struk terbaca, periksa dulu' : 'Nominal tidak terbaca';
+      $('scanInfo').textContent = (h.tanggal ? 'Tanggal dari struk. ' : (h.tanggalStruk ? 'Tanggal struk tidak wajar, memakai waktu sekarang. ' : 'Tanggal tidak terbaca. ')) + 'Dibaca dengan ' + h.mesin;
+      if (!h.nominal) { $('fErr').textContent = 'Isi nominalnya secara manual.'; $('iNominal').focus(); }
+      $('bFoto').lastChild.textContent = 'Ganti foto'; $('bFoto').hidden = false;
+      getar(h.nominal ? 'ok' : 'gagal');
+    }).catch(function (e) {
+      $('animScan').innerHTML = ''; $('scanJudul').textContent = 'Gagal membaca'; $('scanInfo').textContent = e.message; getar('gagal');
+      $('bFoto').hidden = false;
+    });
+  };
+
   function bukaForm(r) {
+    resetFoto(true);
+    $('scanBox').hidden = !!r;
     S.edit = r || null;
     $('fJudul').textContent = r ? 'Ubah transaksi' : 'Tambah transaksi';
     setJenis(r ? (r.masuk ? 'masuk' : 'keluar') : 'keluar');
@@ -657,11 +755,11 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
   $('bSimpan').onclick = function () {
     var nominal = +$('iNominal').value.replace(/\D/g, '');
     if (!nominal) { $('fErr').textContent = 'Isi nominal terlebih dahulu.'; getar('gagal'); return; }
-    var d = { jenis: S.formJenis, nominal: nominal, ket: $('iKet').value, tanggal: $('iTgl').value };
+    var d = { jenis: S.formJenis, nominal: nominal, ket: $('iKet').value, tanggal: $('iTgl').value, foto: S.foto ? S.foto.url : '' };
     var btn = this, ubah = !!S.edit; btn.disabled = true;
     var req = ubah ? api('ubah', { profil: S.edit.profil, row: S.edit.row, ts: S.edit.ts, d: d }) : api('tambah', { d: d });
     req.then(function (j) {
-      btn.disabled = false; getar('ok');
+      btn.disabled = false; getar('ok'); S.foto = null;
       $('fDoneText').textContent = ubah ? 'Perubahan tersimpan' : 'Transaksi tersimpan';
       $('fDone').classList.add('show'); putar($('animDone'), 'sukses');
       setTimeout(function () { tutupSheet(); terima(j); }, REDUCE ? 300 : 1100);
@@ -675,6 +773,7 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
         '<div><div style="font-weight:750;font-size:16px">' + (esc(r.ket) || 'Tanpa keterangan') + '</div><div class="t2" style="color:var(--ink-3);font-size:12.5px">' + (masuk ? 'Pemasukan' : 'Pengeluaran') + '</div></div></div>' +
       '<div class="amount num ' + (masuk ? 'amt-in">+' + rp(r.masuk) : 'amt-out">−' + rp(r.keluar)) + '</div>' +
       '<div class="kv"><span>Tanggal</span><b>' + tglPanjang(r.ts) + '</b></div>' +
+      '<div class="kv"><span>Kategori</span><b>' + emoji(r) + ' ' + esc((S.kat[r.kat] || {}).label || '-') + '</b></div>' +
       '<div class="kv"><span>Profil</span><b><span class="who ' + kelas(r.profil) + '">' + esc(r.profil) + '</span></b></div>' +
       (r.foto ? '<div class="kv"><span>Foto struk</span><b><button class="link" id="dFoto">Lihat foto</button></b></div>' : '') +
       (milik

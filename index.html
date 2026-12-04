@@ -769,20 +769,28 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
     });
   }
   function renderMenu() {
-    if ($('v-menu').innerHTML) { $('mAngVal').textContent = rp(S.anggaran[S.saya] || 1000000) + ', ketuk untuk mengubah'; renderTargetSaya(); return; }
+    if ($('v-menu').innerHTML) { $('mAngVal').textContent = rp(S.anggaran[S.saya] || 1000000) + ', ketuk untuk mengubah'; $('mLapVal').textContent = namaBulan(S.bulan) + ', dikirim ke chat bot'; renderTargetSaya(); return; }
     var m = function (id, ic, t1, t2) { return '<button class="item" id="' + id + '"><span class="ico">' + ic + '</span><span class="mid"><span class="t1" style="display:block">' + t1 + '</span><span class="t2">' + t2 + '</span></span></button>'; };
     $('v-menu').innerHTML = '<div id="tgtWrap"></div><div class="sec-h"><h2>Lainnya</h2></div><div class="card list menu" style="padding:4px 0">' +
       m('mAnggaran', '💳', 'Anggaran bulanan saya', '<span id="mAngVal"></span>') +
       m('mStruk', IC.foto, 'Catat dari foto struk', 'Buka form dan baca struk dengan kamera') +
+      m('mLaporan', '📄', 'Laporan PDF', '<span id="mLapVal"></span>') +
       m('mExcel', IC.unduh, 'Unduh Excel', 'File .xlsx semua sheet') +
       m('mSheet', IC.sheet, 'Buka Google Sheets', 'Lihat atau ubah langsung') +
       m('mBantu', IC.tanya, 'Cara mencatat lewat chat', 'Format +50000 gaji, -15000 makan') + '</div>' +
       '<p class="note">Anda bisa melihat catatan berdua, tetapi hanya bisa mengubah atau menghapus milik sendiri.</p>';
     renderTargetSaya();
+    $('mLapVal').textContent = namaBulan(S.bulan) + ', dikirim ke chat bot';
     $('mAnggaran').onclick = bukaAnggaran;
     $('mAngVal').textContent = rp(S.anggaran[S.saya] || 1000000) + ', ketuk untuk mengubah';
     $('mStruk').onclick = function () { bukaForm(null); setTimeout(function () { $('iFoto').click(); }, 350); };
     $('mExcel').onclick = function () { bukaLink(S.excelUrl); };
+    $('mLaporan').onclick = function () {
+      var bln = S.bulan, el = this; if (el.disabled) return; el.disabled = true; getar('light');
+      toast('Membuat laporan ' + namaBulan(bln) + '…');
+      api('laporan', { bulan: bln }).then(function () { el.disabled = false; getar('ok'); toast('📄 Laporan ' + namaBulan(bln) + ' dikirim ke chat bot'); })
+        .catch(function (e) { el.disabled = false; getar('gagal'); toast(e.message, true); });
+    };
     $('mSheet').onclick = function () { bukaLink(S.sheetUrl); };
     $('mBantu').onclick = function () {
       var t = 'Ketik di chat bot:\n+50000 gaji (pemasukan)\n-15000 makan siang (pengeluaran)\nBeberapa baris sekaligus juga bisa.';

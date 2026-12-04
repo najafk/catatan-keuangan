@@ -185,6 +185,23 @@
   .st.lv1 { color: #B45309; background: rgba(245,158,11,.16); }
   .st.lv2 { color: #BE123C; background: rgba(225,29,72,.13); }
   :root.dark .st.lv0 { color: #8CC2FF; } :root.dark .st.lv1 { color: #FCD34D; } :root.dark .st.lv2 { color: #FDA4AF; }
+  .tgt { padding: 14px 16px; }
+  .tgt + .tgt { margin-top: 10px; }
+  .tgt .th { display: flex; align-items: center; gap: 8px; }
+  .tgt .th b { font-size: 15px; font-weight: 750; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tgt .pc { font-weight: 800; font-size: 13px; color: #6D5BD0; }
+  :root.dark .tgt .pc { color: #B9AEFF; }
+  .tgt .tv { margin: 6px 0 8px; font-size: 13px; color: var(--ink-2); }
+  .tgt .tv b { color: var(--ink); font-size: 16px; font-weight: 800; margin-right: 3px; }
+  .tgt .track i.go { background: linear-gradient(90deg, #38BDF8, #7C6CF6 60%, #C55BEA); }
+  .tgt .track i.full { background: linear-gradient(90deg, #34D399, #10B981); }
+  .tgt small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 8px; }
+  .tgt .acts { display: grid; grid-template-columns: 1fr 1fr 44px; gap: 8px; margin-top: 12px; }
+  .btn.sm { height: 40px; font-size: 14px; padding: 0 12px; }
+  .btn.ic-only { width: 44px; padding: 0; }
+  .mini-t { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .mini-t:first-of-type { border-top: 0; }
+  .mini-t span { color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .scan { margin-bottom: 14px; }
   .scan-state { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); }
   .scan-state[hidden] { display: none; }
@@ -343,6 +360,37 @@
   <div class="row2"><button class="btn btn-glass" data-close>Batal</button><button class="btn btn-primary" id="bAnggaran">Simpan</button></div>
 </section>
 
+<!-- Buat / ubah target -->
+<section class="sheet" id="sTarget" role="dialog" aria-modal="true" aria-labelledby="tJudul">
+  <div class="grab"></div>
+  <h3 id="tJudul">Target tabungan baru</h3>
+  <div class="field"><label for="tNama">Nama target</label><input id="tNama" maxlength="40" placeholder="Contoh: Laptop, Liburan, Dana darurat"></div>
+  <div class="field">
+    <label for="tNominal">Jumlah target</label>
+    <div class="big"><span>Rp</span><input id="tNominal" inputmode="numeric" autocomplete="off" class="num" placeholder="0"></div>
+    <div class="quick" id="quickT"><button data-n="1000000">1jt</button><button data-n="3000000">3jt</button><button data-n="5000000">5jt</button><button data-n="10000000">10jt</button></div>
+  </div>
+  <div class="field"><label for="tBatas">Batas waktu (opsional)</label><input id="tBatas" type="month"></div>
+  <div class="err" id="tErr" role="alert"></div>
+  <div class="row2"><button class="btn btn-glass" data-close>Batal</button><button class="btn btn-primary" id="bTarget">Simpan</button></div>
+  <button class="btn btn-glass" id="bTargetHapus" style="margin-top:10px;color:#E11D48" hidden>Hapus target ini</button>
+</section>
+
+<!-- Setor / ambil -->
+<section class="sheet" id="sSetor" role="dialog" aria-modal="true" aria-labelledby="sJudul">
+  <div class="grab"></div>
+  <h3 id="sJudul">Setor tabungan</h3>
+  <div class="field">
+    <label for="sNominal">Nominal</label>
+    <div class="big"><span>Rp</span><input id="sNominal" inputmode="numeric" autocomplete="off" class="num" placeholder="0"></div>
+    <div class="quick" id="quickS"><button data-n="50000">50rb</button><button data-n="100000">100rb</button><button data-n="200000">200rb</button><button data-n="500000">500rb</button></div>
+  </div>
+  <p class="note" id="sInfo" style="text-align:left;margin:0 0 12px"></p>
+  <div class="err" id="sErr" role="alert"></div>
+  <div class="row2"><button class="btn btn-glass" data-close>Batal</button><button class="btn btn-primary" id="bSetor">Simpan</button></div>
+  <div class="done" id="sDone"><div class="anim" id="animSetor"></div><span id="sDoneText">Tersimpan</span></div>
+</section>
+
 <!-- Detail transaksi -->
 <section class="sheet detail" id="sDetail" role="dialog" aria-modal="true">
   <div class="grab"></div>
@@ -447,6 +495,7 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
     S.sheetUrl = d.sheetUrl; S.excelUrl = d.excelUrl;
     S.kat = {}; (d.kategori || []).forEach(function (k) { S.kat[k.id] = k; });
     S.anggaran = d.anggaran || {};
+    S.target = d.target || [];
     if (S.first) bangun();
     render();
     S.first = false;
@@ -680,20 +729,56 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
         Object.keys(per).map(function (p, i) { return '<i title="' + esc(p) + '" style="width:' + (per[p].k / totK * 100).toFixed(1) + '%;background:' + (i === 0 ? 'linear-gradient(90deg,var(--masuk-top),var(--masuk))' : 'linear-gradient(90deg,var(--keluar-top),var(--keluar))') + '"></i>'; }).join('') +
         '</div><div class="row" style="font-size:12px">' + Object.keys(per).map(function (p) { return '<span>' + esc(p) + ' ' + Math.round(per[p].k / totK * 100) + '%</span>'; }).join('') + '</div>' : '') +
       '</div></div>';
+    if (S.target.length) {
+      html += '<div class="sec-h"><h2>Target tabungan</h2></div><div class="card" style="padding:8px 16px">' +
+        S.target.map(function (t) {
+          return '<div class="mini-t"><span><span class="who ' + kelas(t.profil) + '">' + esc(t.profil) + '</span> ' + esc(t.nama) + (t.terkumpul >= t.target ? ' 🎉' : '') + '</span>' +
+            '<b class="num">' + Math.min(100, Math.round(t.terkumpul / t.target * 100)) + '%</b></div>';
+        }).join('') + '</div>';
+    }
     $('v-rekap').innerHTML = html;
   }
 
   /* ---------- Saya / menu ---------- */
+  function bulanLagi(ts) { var b = new Date(ts), n = new Date(); return Math.max(1, (b.getFullYear() - n.getFullYear()) * 12 + b.getMonth() - n.getMonth()); }
+  function infoBatas(t) {
+    if (!t.batas || t.terkumpul >= t.target) return t.terkumpul >= t.target ? 'Tercapai 🎉' : 'Tanpa batas waktu';
+    var b = new Date(t.batas), kurang = t.target - t.terkumpul;
+    if (t.batas < Date.now()) return 'Batas ' + BULAN_P[b.getMonth()] + ' ' + b.getFullYear() + ' sudah lewat';
+    return 'Batas ' + BULAN_P[b.getMonth()] + ' ' + b.getFullYear() + ', perlu sekitar ' + rp(Math.ceil(kurang / bulanLagi(t.batas) / 1000) * 1000) + ' per bulan';
+  }
+  function renderTargetSaya() {
+    var milik = S.target.filter(function (t) { return t.profil === S.saya; });
+    $('tgtWrap').innerHTML = '<div class="sec-h" style="margin-top:4px"><h2>Target tabungan saya</h2></div>' +
+      (milik.length ? milik.map(function (t) {
+        var pct = Math.min(100, Math.round(t.terkumpul / t.target * 100)), done = t.terkumpul >= t.target;
+        return '<div class="card tgt"><div class="th"><b>🎯 ' + esc(t.nama) + '</b><span class="pc num">' + pct + '%</span></div>' +
+          '<div class="tv"><b class="num">' + rp(t.terkumpul) + '</b> dari ' + rp(t.target) + '</div>' +
+          '<div class="track"><i class="' + (done ? 'full' : 'go') + '" style="width:' + pct + '%"></i></div><small>' + infoBatas(t) + '</small>' +
+          '<div class="acts"><button class="btn btn-primary sm" data-setor="' + t.id + '">Setor</button><button class="btn btn-glass sm" data-ambil="' + t.id + '">Ambil</button>' +
+          '<button class="btn btn-glass sm ic-only" data-ubah="' + t.id + '" aria-label="Ubah target"><svg class="ic" viewBox="0 0 24 24"><path d="M15.5 4.5l4 4L9 19H5v-4z"/></svg></button></div></div>';
+      }).join('') : '<div class="card empty" style="padding:18px">Belum ada target. Buat target pertama Anda, misalnya Laptop atau Dana darurat.</div>') +
+      '<button class="btn btn-glass" id="bBuatTarget" style="margin-top:10px">＋ Buat target</button>';
+    $('bBuatTarget').onclick = function () { bukaTarget(null); };
+    $('tgtWrap').querySelectorAll('[data-setor],[data-ambil],[data-ubah]').forEach(function (b) {
+      b.onclick = function () {
+        var id = b.getAttribute('data-setor') || b.getAttribute('data-ambil') || b.getAttribute('data-ubah');
+        var t = S.target.filter(function (x) { return x.id === id; })[0]; if (!t) return;
+        if (b.hasAttribute('data-ubah')) bukaTarget(t); else bukaSetor(t, b.hasAttribute('data-ambil'));
+      };
+    });
+  }
   function renderMenu() {
-    if ($('v-menu').innerHTML) { $('mAngVal').textContent = rp(S.anggaran[S.saya] || 1000000) + ', ketuk untuk mengubah'; return; }
+    if ($('v-menu').innerHTML) { $('mAngVal').textContent = rp(S.anggaran[S.saya] || 1000000) + ', ketuk untuk mengubah'; renderTargetSaya(); return; }
     var m = function (id, ic, t1, t2) { return '<button class="item" id="' + id + '"><span class="ico">' + ic + '</span><span class="mid"><span class="t1" style="display:block">' + t1 + '</span><span class="t2">' + t2 + '</span></span></button>'; };
-    $('v-menu').innerHTML = '<div class="sec-h" style="margin-top:4px"><h2>Lainnya</h2></div><div class="card list menu" style="padding:4px 0">' +
+    $('v-menu').innerHTML = '<div id="tgtWrap"></div><div class="sec-h"><h2>Lainnya</h2></div><div class="card list menu" style="padding:4px 0">' +
       m('mAnggaran', '💳', 'Anggaran bulanan saya', '<span id="mAngVal"></span>') +
       m('mStruk', IC.foto, 'Catat dari foto struk', 'Buka form dan baca struk dengan kamera') +
       m('mExcel', IC.unduh, 'Unduh Excel', 'File .xlsx semua sheet') +
       m('mSheet', IC.sheet, 'Buka Google Sheets', 'Lihat atau ubah langsung') +
       m('mBantu', IC.tanya, 'Cara mencatat lewat chat', 'Format +50000 gaji, -15000 makan') + '</div>' +
       '<p class="note">Anda bisa melihat catatan berdua, tetapi hanya bisa mengubah atau menghapus milik sendiri.</p>';
+    renderTargetSaya();
     $('mAnggaran').onclick = bukaAnggaran;
     $('mAngVal').textContent = rp(S.anggaran[S.saya] || 1000000) + ', ketuk untuk mengubah';
     $('mStruk').onclick = function () { bukaForm(null); setTimeout(function () { $('iFoto').click(); }, 350); };
@@ -841,6 +926,55 @@ var ANIM = {"sukses":{"v":"5.7.4","fr":60,"ip":0,"op":90,"w":120,"h":120,"nm":"a
     var btn = this; btn.disabled = true;
     api('setAnggaran', { nominal: n }).then(function (j) { btn.disabled = false; getar('ok'); tutupSheet(); terima(j); toast('Anggaran disimpan: ' + rp(n)); })
       .catch(function (e) { btn.disabled = false; getar('gagal'); $('aErr').textContent = e.message; });
+  };
+
+  var tEdit = null, sTgt = null, sAmbil = false;
+  function bukaTarget(t) {
+    tEdit = t;
+    $('tJudul').textContent = t ? 'Ubah target' : 'Target tabungan baru';
+    $('tNama').value = t ? t.nama : '';
+    $('tNominal').value = t ? fmtAngka(String(t.target)) : '';
+    var b = t && t.batas ? new Date(t.batas) : null;
+    $('tBatas').value = b ? b.getFullYear() + '-' + pad(b.getMonth() + 1) : '';
+    $('tErr').textContent = ''; $('bTargetHapus').hidden = !t;
+    bukaSheet($('sTarget'));
+  }
+  $('tNominal').addEventListener('input', function (e) { e.target.value = fmtAngka(e.target.value); });
+  document.querySelectorAll('#quickT button').forEach(function (b) { b.onclick = function () { $('tNominal').value = fmtAngka(b.getAttribute('data-n')); getar('pilih'); }; });
+  $('bTarget').onclick = function () {
+    var nama = $('tNama').value.trim(), n = +$('tNominal').value.replace(/\D/g, '');
+    if (!nama) { $('tErr').textContent = 'Isi nama target.'; getar('gagal'); return; }
+    if (!(n >= 10000)) { $('tErr').textContent = 'Target minimal Rp10.000.'; getar('gagal'); return; }
+    var btn = this; btn.disabled = true;
+    var req = tEdit ? api('targetUbah', { id: tEdit.id, nama: nama, target: n, batas: $('tBatas').value }) : api('targetBuat', { nama: nama, target: n, batas: $('tBatas').value });
+    req.then(function (j) { btn.disabled = false; getar('ok'); tutupSheet(); terima(j); toast(tEdit ? 'Target diperbarui' : 'Target dibuat'); })
+      .catch(function (e) { btn.disabled = false; getar('gagal'); $('tErr').textContent = e.message; });
+  };
+  $('bTargetHapus').onclick = function () {
+    var t = tEdit; if (!t) return;
+    var lakukan = function () { api('targetHapus', { id: t.id }).then(function (j) { getar('ok'); tutupSheet(); terima(j); toast('Target dihapus'); }).catch(function (e) { $('tErr').textContent = e.message; }); };
+    var tanya = 'Hapus target "' + t.nama + '"? Catatan tabungan ' + rp(t.terkumpul) + ' di target ini ikut hilang.';
+    if (tg && tg.showConfirm && tg.isVersionAtLeast('6.2')) tg.showConfirm(tanya, function (ya) { if (ya) lakukan(); }); else if (confirm(tanya)) lakukan();
+  };
+  function bukaSetor(t, ambil) {
+    sTgt = t; sAmbil = !!ambil;
+    $('sJudul').textContent = (ambil ? 'Ambil dari ' : 'Setor ke ') + t.nama;
+    $('sNominal').value = ''; $('sErr').textContent = ''; $('sDone').classList.remove('show');
+    $('sInfo').textContent = 'Terkumpul ' + rp(t.terkumpul) + ' dari ' + rp(t.target) + '. ' + (ambil ? 'Pengambilan tidak dicatat sebagai pemasukan.' : 'Setoran tidak dihitung sebagai pengeluaran.');
+    bukaSheet($('sSetor'));
+  }
+  $('sNominal').addEventListener('input', function (e) { e.target.value = fmtAngka(e.target.value); });
+  document.querySelectorAll('#quickS button').forEach(function (b) { b.onclick = function () { $('sNominal').value = fmtAngka(b.getAttribute('data-n')); getar('pilih'); }; });
+  $('bSetor').onclick = function () {
+    var n = +$('sNominal').value.replace(/\D/g, '');
+    if (!n) { $('sErr').textContent = 'Isi nominal terlebih dahulu.'; getar('gagal'); return; }
+    var btn = this; btn.disabled = true;
+    api('targetSetor', { id: sTgt.id, nominal: n, ambil: sAmbil }).then(function (j) {
+      btn.disabled = false; getar('ok');
+      $('sDoneText').textContent = j.tercapai ? '🎉 Target ' + sTgt.nama + ' tercapai!' : (sAmbil ? 'Pengambilan tercatat' : 'Setoran tercatat');
+      $('sDone').classList.add('show'); putar($('animSetor'), 'sukses');
+      setTimeout(function () { tutupSheet(); terima(j); }, REDUCE ? 300 : (j.tercapai ? 1800 : 1100));
+    }).catch(function (e) { btn.disabled = false; getar('gagal'); $('sErr').textContent = e.message; });
   };
 
   function bukaDetail(r) {
